@@ -391,9 +391,10 @@ onBeforeUnmount(() => {
         title="Cubby"
         :login-label="loginLabel"
         message="The painless file sharing solution"
-        footer="By Cloudron"
+        footer=""
         @login="redirectToLogin"
       />
+      <a class="by-cloudron" href="https://cloudron.io" target="_blank" rel="noopener noreferrer">By Cloudron</a>
     </div>
     <div class="container" v-else>
       <SideBar class="side-bar" ref="sideBar" resizable storage-key="cubby-sidebar-width">
@@ -564,6 +565,17 @@ onBeforeUnmount(() => {
 }
 
 .login-wrapper {
+  position: relative;
   height: 100%;
   min-height: 100vh;
+}
+
+.by-cloudron {
+  position: absolute;
+  z-index: 1;
+  left: 0;
+  right: 0;
+  bottom: 16px;
+  text-align: center;
+  font-size: 12px;
 }</style>

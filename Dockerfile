@@ -5,7 +5,7 @@ WORKDIR /app/code
 
 # CUBBY_COMMIT is a reference for renovate when building from main. The pipeline always builds from the branch it is run on
 # renovate: datasource=git-refs packageName=https://git.cloudron.io/s42/cubby branch=main
-ARG CUBBY_COMMIT=b627d0471e5c69e129bca1bba9e5a4d34506c918
+ARG CUBBY_COMMIT=f35c2d75785ec5dafe4ad9049a3068afa51fcbeb
 
 RUN export LANG=en_US.UTF-8
 RUN locale-gen en_US.UTF-8

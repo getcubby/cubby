@@ -32,12 +32,18 @@ async function getConfig(req, res, next) {
         // Cloudron dashboard profile (App passwords live at /#/profile)
         appPasswordsUrl: webadminOrigin ? `${webadminOrigin}/#/profile` : '',
         // Missing or unreadable means the Craft editors stay on.
-        documentViewer: true
+        documentViewer: true,
+        // 0 means items stay in Trash until the user deletes them.
+        trashExpungeDays: settings.DEFAULT_TRASH_EXPUNGE_DAYS
     };
 
     const [settingsError, documentViewer] = await safe(settings.getDocumentViewer());
     if (settingsError) console.error('Failed to read document viewer setting. Leaving it enabled.', settingsError);
     else tmp.documentViewer = documentViewer;
+
+    const [trashSettingsError, trashExpungeDays] = await safe(settings.getTrashExpungeDays());
+    if (trashSettingsError) console.error('Failed to read trash setting. Using the default.', trashSettingsError);
+    else tmp.trashExpungeDays = trashExpungeDays;
 
     const collaboraHost = await office.getWopiHost();
     if (collaboraHost) {
@@ -108,6 +114,29 @@ async function setDocumentViewer(req, res, next) {
     if (error) return next(MainError.toHttpError(error));
 
     next(new HttpSuccess(200, { documentViewer }));
+}
+
+async function getTrashSettings(req, res, next) {
+    assert.strictEqual(typeof req.user, 'object');
+
+    const [error, expungeDays] = await safe(settings.getTrashExpungeDays());
+    if (error) return next(MainError.toHttpError(error));
+
+    next(new HttpSuccess(200, { expungeDays }));
+}
+
+async function setTrashSettings(req, res, next) {
+    assert.strictEqual(typeof req.user, 'object');
+
+    const expungeDays = req.body?.expungeDays;
+    if (!Number.isInteger(expungeDays) || expungeDays < 0 || expungeDays > settings.MAX_TRASH_EXPUNGE_DAYS) {
+        return next(new HttpError(400, `expungeDays must be an integer between 0 and ${settings.MAX_TRASH_EXPUNGE_DAYS}`));
+    }
+
+    const [error, saved] = await safe(settings.setTrashExpungeDays(expungeDays));
+    if (error) return next(MainError.toHttpError(error));
+
+    next(new HttpSuccess(200, { expungeDays: saved }));
 }
 
 async function getPreview(req, res, next) {
@@ -287,6 +316,8 @@ export default {
     getOffice,
     setOffice,
     setDocumentViewer,
+    getTrashSettings,
+    setTrashSettings,
     getPreview,
     download,
     getRecent,

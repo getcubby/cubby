@@ -7,6 +7,7 @@ import groupFolders from '../groupfolders.js';
 import MainError from '../mainerror.js';
 import mime from '../mime.js';
 import safe from '@cloudron/safetydance';
+import trash from '../trash.js';
 import users from '../users.js';
 import { verifyBasicAuth } from '@cloudron/tegel';
 
@@ -528,7 +529,7 @@ async function handleDelete(req, res, username, segments) {
         res.status(403).send('Forbidden');
         return;
     }
-    const [error] = await safe(files.remove(subject.usernameOrGroupfolder, subject.filePath, { actor: req.cubbyUserId }));
+    const [error] = await safe(trash.moveToTrash(subject.usernameOrGroupfolder, subject.filePath, { actor: req.cubbyUserId }));
     if (error) {
         sendMainError(res, error);
         return;

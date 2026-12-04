@@ -32,7 +32,7 @@ const DirectoryModelError = DirectoryModel.DirectoryModelError;
 // item drags between cubby windows of the same site
 const DRAG_SCOPE = 'cubby';
 
-const emit = defineEmits(['invalid-session', 'share', 'filedrop', 'close-viewer', 'open-file', 'origin-back']);
+const emit = defineEmits(['invalid-session', 'share', 'filedrop', 'close-viewer', 'open-file', 'origin-back', 'trash-changed']);
 
 const props = defineProps({
   clipboard: {
@@ -463,6 +463,7 @@ async function onDeleteConfirm() {
 
   await refresh();
   changes.announce([currentResourcePath.value]);
+  emit('trash-changed');
 
   window.removeEventListener('beforeunload', beforeUnloadListener, { capture: true });
 
@@ -895,20 +896,20 @@ defineExpose({
 
     <Dialog
       ref="deleteDialog"
-      title="Confirm deletion"
+      title="Move to Trash"
       reject-label="Cancel"
       reject-style="secondary"
-      confirm-label="Delete"
+      confirm-label="Move to Trash"
       confirm-style="danger"
       :confirm-busy="deleteBusy"
       @confirm="onDeleteConfirm"
       @close="onDeleteCancel"
     >
       <p v-if="deletePending.length === 1">
-        Delete "{{ deletePending[0].fileName }}"?
+        Move "{{ deletePending[0].fileName }}" to Trash?
       </p>
       <template v-else-if="deletePending.length > 1">
-        <p>The following items will be deleted:</p>
+        <p>The following items will be moved to Trash:</p>
         <ul class="delete-file-list">
           <li v-for="item in deletePending" :key="item.fileName">{{ item.fileName }}</li>
         </ul>

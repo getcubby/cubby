@@ -237,6 +237,9 @@ async function remove(id) {
     const [renameError] = await safe(fsPromises.rename(groupFolderPath, trashPath));
     if (renameError && renameError.code !== 'ENOENT') throw new MainError(MainError.FS_ERROR, renameError);
 
+    // trashed items of this group folder are stored outside the group folder root
+    const trashedItems = await database.query('SELECT id FROM trash WHERE owner_groupfolder = ?', [ id ]);
+
     // rows referencing the group folder have no ON DELETE CASCADE. favorites and recents of its shares cascade with the shares
     const queries = [
         'DELETE FROM favorites WHERE owner_groupfolder = ?',
@@ -244,6 +247,7 @@ async function remove(id) {
         'DELETE FROM shares WHERE owner_groupfolder = ?',
         'DELETE FROM filedrops WHERE owner_groupfolder = ?',
         'DELETE FROM file_activity WHERE owner_groupfolder = ?',
+        'DELETE FROM trash WHERE owner_groupfolder = ?',
         'DELETE FROM groupfolders_members WHERE groupfolder_id = ?',
         'DELETE FROM groupfolders_group_members WHERE groupfolder_id = ?',
         'DELETE FROM groupfolders WHERE id = ?'
@@ -257,6 +261,11 @@ async function remove(id) {
 
     const [rmError] = await safe(fsPromises.rm(trashPath, { recursive: true, force: true }));
     if (rmError) console.error(`remove: failed to remove files of group folder ${id} at ${trashPath}`, rmError);
+
+    for (const item of trashedItems.rows) {
+        const [trashRmError] = await safe(fsPromises.rm(path.join(paths.TRASH_ROOT, item.id), { recursive: true, force: true }));
+        if (trashRmError) console.error(`remove: failed to remove trash item ${item.id} of group folder ${id}`, trashRmError);
+    }
 
     // the folder must be purged from the search index of everyone who had access
     for (const userId of memberUserIds) await recoll.indexByUsername(userId, true);

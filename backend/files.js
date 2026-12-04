@@ -655,6 +655,20 @@ async function extract(usernameOrGroupfolder, filePath, newUsernameOrGroupfolder
     await runChangeHooks(newUsernameOrGroupfolder, newFilePath);
 }
 
+// remove shares, filedrops, favorites and recents that reference this path
+// (or, for directories, anything beneath it). Otherwise a new file/folder
+// created later at the same path would re-attach the stale share.
+async function removeReferences(usernameOrGroupfolder, filePath, isDirectory) {
+    assert.strictEqual(typeof usernameOrGroupfolder, 'string');
+    assert.strictEqual(typeof filePath, 'string');
+    assert.strictEqual(typeof isDirectory, 'boolean');
+
+    await shares.removeByOwnerAndPath(usernameOrGroupfolder, filePath, isDirectory);
+    await filedrops.removeByOwnerAndPath(usernameOrGroupfolder, filePath, isDirectory);
+    await favorites.removeByOwnerAndPath(usernameOrGroupfolder, filePath, isDirectory);
+    await recent.removeByOwnerAndPath(usernameOrGroupfolder, filePath, isDirectory);
+}
+
 async function remove(usernameOrGroupfolder, filePath, { actor } = {}) {
     assert.strictEqual(typeof usernameOrGroupfolder, 'string');
     assert.strictEqual(typeof filePath, 'string');
@@ -681,13 +695,7 @@ async function remove(usernameOrGroupfolder, filePath, { actor } = {}) {
         throw new MainError(MainError.FS_ERROR, error);
     }
 
-    // remove shares, filedrops, favorites and recents that reference this path
-    // (or, for directories, anything beneath it). Otherwise a new file/folder
-    // created later at the same path would re-attach the stale share.
-    await shares.removeByOwnerAndPath(usernameOrGroupfolder, filePath, isDirectory);
-    await filedrops.removeByOwnerAndPath(usernameOrGroupfolder, filePath, isDirectory);
-    await favorites.removeByOwnerAndPath(usernameOrGroupfolder, filePath, isDirectory);
-    await recent.removeByOwnerAndPath(usernameOrGroupfolder, filePath, isDirectory);
+    await removeReferences(usernameOrGroupfolder, filePath, isDirectory);
 
     await runChangeHooks(usernameOrGroupfolder, filePath, actor ? { actor, action: 'deleted' } : null);
 }
@@ -712,5 +720,6 @@ export default {
     copy,
     extract,
     remove,
+    removeReferences,
     runChangeHooks,
 };

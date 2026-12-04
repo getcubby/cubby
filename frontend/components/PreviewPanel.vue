@@ -152,6 +152,8 @@ function formatActivityAction(item) {
     return 'updated';
   case 'deleted':
     return 'deleted';
+  case 'restored':
+    return 'restored from Trash';
   case 'moved': {
     const from = item.details?.fromPath || '';
     return from ? `moved from ${from}` : 'moved';
@@ -272,7 +274,7 @@ onUnmounted(function () {
             <div class="detail-actions">
               <Button v-if="showDownload" outline icon="fa-solid fa-download" @click="emit('download', selectedEntries)">Download</Button>
               <Button v-if="showShare && selectedEntries.length === 1" outline icon="fa-solid fa-share-from-square" @click="emit('share', selectedEntries[0])">Share</Button>
-              <Button v-if="showDelete" outline danger icon="fa-solid fa-trash" @click="emit('delete', selectedEntries)">Delete</Button>
+              <Button v-if="showDelete" outline danger icon="fa-solid fa-trash" @click="emit('delete', selectedEntries)">Move to Trash</Button>
             </div>
           </div>
         </template>

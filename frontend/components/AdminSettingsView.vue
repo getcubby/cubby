@@ -1,16 +1,25 @@
 <script setup>
 
-import { computed, ref, onMounted, useTemplateRef } from 'vue';
+import { computed, inject, ref, onMounted, useTemplateRef } from 'vue';
 import { SaveIndicator, SettingsItem, SingleSelect } from '@cloudron/pankow';
 import Section from './Section.vue';
 import MainModel from '../models/MainModel.js';
 
-const denied = ref(false);
+const profile = inject('profile');
+const emit = defineEmits(['trash-settings-changed']);
+
 const officeSettings = ref(null);
 const viewer = ref('');
 let savedViewer = '';
 const busy = ref(false);
 const saveIndicator = useTemplateRef('saveIndicator');
+
+const expungeDays = ref(30);
+let savedExpungeDays = 30;
+const trashBusy = ref(false);
+const trashSaveIndicator = useTemplateRef('trashSaveIndicator');
+
+const denied = computed(() => profile.value?.isAdmin !== true);
 
 const officeApps = computed(() => {
   return (officeSettings.value?.apps || []).filter((app) => MainModel.OFFICE_MANIFEST_IDS.has(app.manifestId) && app.fqdn);
@@ -23,17 +32,32 @@ const options = computed(() => {
   ];
 });
 
-const showViewer = computed(() => officeSettings.value?.configurable === true && officeApps.value.length > 0);
+const showViewer = computed(() => !denied.value && officeSettings.value?.configurable === true && officeApps.value.length > 0);
+
+const expungeOptions = [
+  { value: 0, label: 'Never' },
+  { value: 1, label: '1 day' },
+  { value: 7, label: '7 days' },
+  { value: 30, label: '30 days' },
+  { value: 90, label: '90 days' }
+];
 
 async function load() {
-  try {
-    officeSettings.value = await MainModel.getOffice();
-    viewer.value = officeSettings.value.origin || '';
+  if (denied.value) return;
+
+  const [office, trash] = await Promise.allSettled([ MainModel.getOffice(), MainModel.getTrashSettings() ]);
+
+  if (office.status === 'fulfilled') {
+    officeSettings.value = office.value;
+    viewer.value = office.value.origin || '';
     savedViewer = viewer.value;
-    denied.value = false;
-  } catch (error) {
+  } else {
     officeSettings.value = null;
-    denied.value = true;
+  }
+
+  if (trash.status === 'fulfilled') {
+    expungeDays.value = trash.value.expungeDays;
+    savedExpungeDays = expungeDays.value;
   }
 }
 
@@ -55,6 +79,24 @@ async function onViewerChange(origin) {
   busy.value = false;
 }
 
+async function onExpungeChange(days) {
+  const previous = savedExpungeDays;
+  expungeDays.value = days;
+  trashBusy.value = true;
+  try {
+    expungeDays.value = await MainModel.setTrashSettings(days);
+    savedExpungeDays = expungeDays.value;
+    trashSaveIndicator.value.success();
+    await MainModel.getConfig();
+    emit('trash-settings-changed', expungeDays.value);
+  } catch (error) {
+    expungeDays.value = previous;
+    trashSaveIndicator.value.error();
+    console.error('Failed to save Trash setting.', error);
+  }
+  trashBusy.value = false;
+}
+
 onMounted(load);
 
 </script>
@@ -69,19 +111,36 @@ onMounted(load);
           <p class="viewer-description">Only administrators and app operators can open this page.</p>
         </Section>
 
-        <Section v-else-if="showViewer" title="Document viewer">
-          <SettingsItem>
-            <div>
-              <p v-if="!viewer" class="viewer-description">
-                Open spreadsheets in <a href="https://github.com/storytold/gridcraft" target="_blank" rel="noopener">GridCraft</a>, documents in <a href="https://github.com/storytold/wordcraft" target="_blank" rel="noopener">WordCraft</a> and presentations in <a href="https://github.com/storytold/deckcraft" target="_blank" rel="noopener">DeckCraft</a>.
-              </p>
-              <p v-else class="viewer-description">Open office documents with this app.</p>
-            </div>
-            <SaveIndicator ref="saveIndicator">
-              <SingleSelect v-model="viewer" :options="options" option-key="origin" option-label="label" :disabled="busy" @select="onViewerChange" />
-            </SaveIndicator>
-          </SettingsItem>
-        </Section>
+        <template v-else>
+          <Section title="Trash">
+            <SettingsItem>
+              <div>
+                <p class="viewer-description">Deleted files and folders are kept in Trash so they can be restored.</p>
+                <p class="viewer-description">
+                  <template v-if="expungeDays === 0">Items stay in Trash until they are deleted permanently.</template>
+                  <template v-else>Items are permanently deleted from Trash after {{ expungeDays }} {{ expungeDays === 1 ? 'day' : 'days' }}.</template>
+                </p>
+              </div>
+              <SaveIndicator ref="trashSaveIndicator">
+                <SingleSelect v-model="expungeDays" :options="expungeOptions" option-key="value" option-label="label" :disabled="trashBusy" @select="onExpungeChange" />
+              </SaveIndicator>
+            </SettingsItem>
+          </Section>
+
+          <Section v-if="showViewer" title="Document viewer">
+            <SettingsItem>
+              <div>
+                <p v-if="!viewer" class="viewer-description">
+                  Open spreadsheets in <a href="https://github.com/storytold/gridcraft" target="_blank" rel="noopener">GridCraft</a>, documents in <a href="https://github.com/storytold/wordcraft" target="_blank" rel="noopener">WordCraft</a> and presentations in <a href="https://github.com/storytold/deckcraft" target="_blank" rel="noopener">DeckCraft</a>.
+                </p>
+                <p v-else class="viewer-description">Open office documents with this app.</p>
+              </div>
+              <SaveIndicator ref="saveIndicator">
+                <SingleSelect v-model="viewer" :options="options" option-key="origin" option-label="label" :disabled="busy" @select="onViewerChange" />
+              </SaveIndicator>
+            </SettingsItem>
+          </Section>
+        </template>
       </div>
     </div>
   </div>

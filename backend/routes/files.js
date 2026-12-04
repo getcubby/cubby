@@ -7,6 +7,7 @@ import Entry from '../entry.js';
 import path from 'path';
 import recent from '../recent.js';
 import shares from '../shares.js';
+import trash from '../trash.js';
 import groupFolders from '../groupfolders.js';
 import MainError from '../mainerror.js';
 import safe from '@cloudron/safetydance';
@@ -374,7 +375,7 @@ async function remove(req, res, next) {
 
     debugLog(`remove: ${subject.resource} ${subject.usernameOrGroupfolder} ${subject.filePath}`);
 
-    const [error] = await safe(files.remove(subject.usernameOrGroupfolder, subject.filePath, { actor: req.user?.id }));
+    const [error] = await safe(trash.moveToTrash(subject.usernameOrGroupfolder, subject.filePath, { actor: req.user?.id }));
     if (error) return next(MainError.toHttpError(error));
 
     if (req.user) await recent.remove(req.user.id, subject.resourcePath);

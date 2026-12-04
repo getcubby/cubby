@@ -12,7 +12,8 @@ async function getProfile() {
     id: result.body.id,
     username: result.body.username,
     email: result.body.email,
-    displayName: result.body.displayName
+    displayName: result.body.displayName,
+    isAdmin: result.body.isAdmin === true
   };
 }
 
@@ -32,7 +33,8 @@ async function getConfig() {
     },
     oidcProviderName: result.body.oidcProviderName || 'Cloudron',
     appPasswordsUrl: result.body.appPasswordsUrl || '',
-    documentViewer: result.body.documentViewer !== false
+    documentViewer: result.body.documentViewer !== false,
+    trashExpungeDays: Number.isInteger(result.body.trashExpungeDays) ? result.body.trashExpungeDays : 30
   };
 
   return configCache;
@@ -111,6 +113,32 @@ async function setDocumentViewer(enabled) {
 
   configCache.documentViewer = result.body.documentViewer !== false;
   return configCache.documentViewer;
+}
+
+async function getTrashSettings() {
+  let error, result;
+  try {
+    result = await fetcher.get(`${API_ORIGIN}/api/v1/settings/trash`);
+  } catch (e) {
+    error = e;
+  }
+
+  if (error || result.status !== 200) throw new Error('Failed to get Trash settings', { cause: error || result });
+  return result.body;
+}
+
+async function setTrashSettings(expungeDays) {
+  let error, result;
+  try {
+    result = await fetcher.put(`${API_ORIGIN}/api/v1/settings/trash`, { expungeDays });
+  } catch (e) {
+    error = e;
+  }
+
+  if (error || result.status !== 200) throw new Error('Failed to save Trash settings', { cause: error || result });
+
+  configCache.trashExpungeDays = result.body.expungeDays;
+  return result.body.expungeDays;
 }
 
 function canHandleWithOffice(entry) {
@@ -225,6 +253,8 @@ export default {
   getOffice,
   setOffice,
   setDocumentViewer,
+  getTrashSettings,
+  setTrashSettings,
   canHandleWithOffice,
   getOfficeHandle,
   recent,

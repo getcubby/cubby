@@ -22,6 +22,19 @@ async function resolveAppAdmin(user) {
     return user;
 }
 
+async function attachAdmin(req, res, next) {
+    if (!req.user?.username) return next();
+
+    try {
+        req.user = await resolveAppAdmin(req.user) || req.user;
+    } catch (error) {
+        console.error('App admin role lookup failed:', error.message);
+        req.user.isAdmin = false;
+    }
+
+    next();
+}
+
 async function requireAdmin(req, res, next) {
     if (!req.user?.username) return next(new HttpError(401, 'Authentication required'));
 
@@ -37,5 +50,6 @@ async function requireAdmin(req, res, next) {
 }
 
 export default {
+    attachAdmin,
     requireAdmin
 };

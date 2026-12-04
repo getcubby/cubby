@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import Database from 'better-sqlite3';
 import { initSchema, SCHEMA_VERSION } from '../schema.js';
 
-const TABLES = [ 'users', 'tokens', 'shares', 'favorites', 'recents', 'file_activity', 'filedrops', 'settings' ];
+const TABLES = [ 'users', 'tokens', 'shares', 'favorites', 'recents', 'file_activity', 'filedrops', 'settings', 'trash' ];
 
 // Shape left by migration 5, plus the name column added in migration 6.
 // Timestamp columns have no default.
@@ -188,6 +188,8 @@ describe('schema', function () {
 
             assert.equal(fresh.prepare(`SELECT value FROM settings WHERE key = 'documentViewer'`).get().value, '1');
             assert.equal(upgraded.prepare(`SELECT value FROM settings WHERE key = 'documentViewer'`).get().value, '0');
+            assert.equal(fresh.prepare(`SELECT value FROM settings WHERE key = 'trashExpungeDays'`).get().value, '30');
+            assert.equal(upgraded.prepare(`SELECT value FROM settings WHERE key = 'trashExpungeDays'`).get().value, '30');
         } finally {
             fresh.close();
             upgraded.close();

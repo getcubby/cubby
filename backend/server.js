@@ -13,7 +13,10 @@ import mobile from './routes/mobile.js';
 import office from './routes/office.js';
 import path from 'path';
 import shares from './routes/shares.js';
+import settings from './settings.js';
 import tokens from './tokens.js';
+import trash from './routes/trash.js';
+import trashStore from './trash.js';
 import uploads from './uploads.js';
 import filedrops from './routes/filedrops.js';
 import users from './routes/users.js';
@@ -36,6 +39,7 @@ let gHttpServer = null;
 let directorySync = null;
 let gTokenCleanupInterval = null;
 let gUploadCleanupInterval = null;
+let gTrashCleanupInterval = null;
 
 // Test-mode user injection. Routes read x-test-user to pick an existing database user;
 // leaving it unset keeps public (optionalAuth) routes anonymous.
@@ -78,7 +82,7 @@ async function start() {
         // Public route
         router.get('/api/v1/config', misc.getConfig);
 
-        router.get('/api/v1/profile', users.isAuthenticated, users.profile);
+        router.get('/api/v1/profile', users.isAuthenticated, appadmin.attachAdmin, users.profile);
 
         router.post('/api/v1/settings/groupfolders', users.isAuthenticated, groupFolders.add);
         router.get('/api/v1/settings/groupfolders', users.isAuthenticated, groupFolders.list);
@@ -87,6 +91,8 @@ async function start() {
         router.put('/api/v1/settings/document-viewer', users.isAuthenticated, appadmin.requireAdmin, misc.setDocumentViewer);
         router.get('/api/v1/settings/office', users.isAuthenticated, appadmin.requireAdmin, misc.getOffice);
         router.put('/api/v1/settings/office', users.isAuthenticated, appadmin.requireAdmin, misc.setOffice);
+        router.get('/api/v1/settings/trash', users.isAuthenticated, appadmin.requireAdmin, misc.getTrashSettings);
+        router.put('/api/v1/settings/trash', users.isAuthenticated, appadmin.requireAdmin, misc.setTrashSettings);
 
         router.get('/api/v1/users', users.isAuthenticated, users.list);
 
@@ -128,6 +134,11 @@ async function start() {
         router.get('/api/v1/preview/:type/:id/:hash', users.optionalAuth, shares.optionalAttachReceiver, misc.getPreview);
 
         router.get('/api/v1/recent', users.isAuthenticated, misc.getRecent);
+        router.get('/api/v1/trash', users.isAuthenticated, trash.list);
+        router.get('/api/v1/trash/count', users.isAuthenticated, trash.count);
+        router.post('/api/v1/trash/:id/restore', users.isAuthenticated, trash.restore);
+        router.del('/api/v1/trash/:id', users.isAuthenticated, trash.remove);
+        router.del('/api/v1/trash', users.isAuthenticated, trash.empty);
         router.get('/api/v1/activity', users.isAuthenticated, activity.list);
         router.get('/api/v1/download', users.optionalAuth, misc.download);
         router.get('/api/v1/search', users.isAuthenticated, misc.search);
@@ -217,6 +228,18 @@ async function start() {
                 console.error('Upload cleanup failed:', err);
             });
         }, 60 * 60 * 1000);
+
+        const expungeTrash = async () => {
+            try {
+                const days = await settings.getTrashExpungeDays();
+                await trashStore.expungeExpired(days);
+            } catch (error) {
+                console.error('Trash auto-expunge failed:', error);
+            }
+        };
+
+        expungeTrash();
+        gTrashCleanupInterval = setInterval(expungeTrash, 60 * 60 * 1000);
     }
 }
 
@@ -234,6 +257,11 @@ async function stop() {
     if (gUploadCleanupInterval) {
         clearInterval(gUploadCleanupInterval);
         gUploadCleanupInterval = null;
+    }
+
+    if (gTrashCleanupInterval) {
+        clearInterval(gTrashCleanupInterval);
+        gTrashCleanupInterval = null;
     }
 
     if (!gHttpServer) return;

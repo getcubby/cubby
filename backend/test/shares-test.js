@@ -2,7 +2,7 @@ import { describe, it, beforeEach, after } from 'mocha';
 import assert from 'node:assert/strict';
 import Database from 'better-sqlite3';
 import common from './common.js';
-import { initSchema } from '../schema.js';
+import { initSchema, SCHEMA_VERSION } from '../schema.js';
 import files from '../files.js';
 import groupfolders from '../groupfolders.js';
 import groups from '../groups.js';
@@ -151,7 +151,7 @@ describe('shares', function () {
         assert.equal(db.prepare(`SELECT name FROM shares WHERE id = 'user-share'`).get().name, '');
         assert.equal(db.prepare(`SELECT name FROM shares WHERE id = 'email-share'`).get().name, '2021-06-07T08:09:10.000Z');
         assert.equal(db.prepare(`SELECT name FROM shares WHERE id = 'link-share'`).get().name, '2022-03-04T05:06:07.000Z');
-        assert.equal(db.pragma('user_version', { simple: true }), 7);
+        assert.equal(db.pragma('user_version', { simple: true }), SCHEMA_VERSION);
         assert.equal(db.pragma('table_info(shares)').find((column) => column.name === 'created_at').dflt_value, "strftime('%Y-%m-%dT%H:%M:%fZ', 'now')");
         db.close();
     });

@@ -23,6 +23,19 @@ describe('webdav', function () {
         return response.body.shareId;
     }
 
+    it('moves a deleted file to Trash', async function () {
+        await addUserFile(user.username, '/dav-trash.txt', 'trash me');
+
+        const del = await dav('DELETE', 'home/dav-trash.txt');
+        assert.equal(del.status, 204);
+
+        const list = await withToken(superagent.get(`${serverUrl}/api/v1/trash`), user.token);
+        assert.equal(list.status, 200);
+        assert.equal(list.body.entries.length, 1);
+        assert.equal(list.body.entries[0].name, 'dav-trash.txt');
+        assert.equal(list.body.entries[0].filePath, '/dav-trash.txt');
+    });
+
     it('can access a link share without password', async function () {
         const shareId = await createLinkShare('/open-dir', null);
 

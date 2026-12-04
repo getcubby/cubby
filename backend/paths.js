@@ -19,6 +19,7 @@ export default {
 
     USER_DATA_ROOT: path.join(root, 'data'),
     GROUPS_DATA_ROOT: path.join(root, 'groups'),
+    TRASH_ROOT: path.join(root, '.trash'),
     UPLOADS_ROOT: path.join(root, '.uploads'),
     THUMBNAIL_ROOT: path.join(root, 'thumbnails'),
     SESSION_PATH: path.join(root, 'sessions'),

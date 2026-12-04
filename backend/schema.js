@@ -24,6 +24,23 @@ CREATE TABLE IF NOT EXISTS settings(
 const DOCUMENT_VIEWER_ON = `INSERT OR IGNORE INTO settings (key, value) VALUES ('documentViewer', '1');`;
 const DOCUMENT_VIEWER_OFF = `INSERT OR IGNORE INTO settings (key, value) VALUES ('documentViewer', '0');`;
 
+// Deleted items are kept in .trash/<id> outside the user and group folder roots.
+const TRASH_TABLE_SQL = `
+CREATE TABLE IF NOT EXISTS trash(
+    id TEXT PRIMARY KEY,
+    owner_user_id TEXT REFERENCES users(id) ON UPDATE CASCADE,
+    owner_groupfolder TEXT REFERENCES groupfolders(id),
+    file_path TEXT NOT NULL,
+    deleted_by TEXT REFERENCES users(id) ON UPDATE CASCADE,
+    is_directory INTEGER NOT NULL DEFAULT 0,
+    deleted_at TEXT NOT NULL DEFAULT ${TIMESTAMP_DEFAULT}
+);
+
+CREATE INDEX IF NOT EXISTS trash_owner_idx ON trash (owner_user_id, owner_groupfolder);
+CREATE INDEX IF NOT EXISTS trash_deleted_idx ON trash (deleted_at);
+`;
+const TRASH_EXPUNGE_DEFAULT = `INSERT OR IGNORE INTO settings (key, value) VALUES ('trashExpungeDays', '30');`;
+
 const FULL_SCHEMA = `
 CREATE TABLE IF NOT EXISTS users(
     id TEXT PRIMARY KEY,
@@ -142,13 +159,15 @@ CREATE TABLE IF NOT EXISTS filedrops(
     password_hash TEXT
 );
 
+${TRASH_TABLE_SQL}
 ${SETTINGS_TABLE_SQL}
-${DOCUMENT_VIEWER_ON}`;
+${DOCUMENT_VIEWER_ON}
+${TRASH_EXPUNGE_DEFAULT}`;
 
 // Bump this whenever the schema changes and append a migration to MIGRATIONS
 // below for existing databases. FULL_SCHEMA must always reflect the latest
 // version so fresh installs are created directly at SCHEMA_VERSION.
-export const SCHEMA_VERSION = 8;
+export const SCHEMA_VERSION = 9;
 
 const MIGRATIONS = [
     {
@@ -503,6 +522,15 @@ const MIGRATIONS = [
         up(db) {
             db.exec(SETTINGS_TABLE_SQL);
             db.exec(DOCUMENT_VIEWER_OFF);
+        }
+    },
+    {
+        // Deletes move to Trash. Existing installs start with the default 30 day
+        // auto-expunge, the same as a fresh install.
+        version: 9,
+        up(db) {
+            db.exec(TRASH_TABLE_SQL);
+            db.exec(TRASH_EXPUNGE_DEFAULT);
         }
     }
 ];

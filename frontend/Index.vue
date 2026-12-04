@@ -4,14 +4,16 @@ import { ref, reactive, onMounted, onBeforeUnmount, useTemplateRef, computed, pr
 import { useRoute } from 'vue-router';
 import { parseResourcePath, API_ORIGIN } from './utils.js';
 import { consumeIgnore, go, goBack, replace, toRoutePath } from './router.js';
-import { Button, SideBar, TopBar, LoginView } from '@cloudron/pankow';
+import { Button, InputDialog, SideBar, TopBar, LoginView, useChangeBroadcast, useNotify } from '@cloudron/pankow';
 import MainModel from './models/MainModel.js';
+import TrashModel from './models/TrashModel.js';
 import SharesView from './components/SharesView.vue';
 import SettingsView from './components/SettingsView.vue';
 import AdminSettingsView from './components/AdminSettingsView.vue';
 import FileBrowser from './components/FileBrowser.vue';
 import FileViewerOverlay from './components/FileViewerOverlay.vue';
 import RecentView from './components/RecentView.vue';
+import TrashView from './components/TrashView.vue';
 import FavoriteView from './components/FavoriteView.vue';
 import SearchBar from './components/SearchBar.vue';
 import SearchView from './components/SearchView.vue';
@@ -26,6 +28,7 @@ const VIEWS = {
   FILES_GROUPFOLDERS: 'files-groupfolders',
   FAVORITES: 'favorites',
   RECENT: 'recent',
+  TRASH: 'trash',
   SEARCH: 'search',
   SETTINGS: 'settings',
   ADMIN: 'admin',
@@ -37,6 +40,10 @@ const fileDropDialog = useTemplateRef('fileDropDialog');
 const fileBrowser = useTemplateRef('fileBrowser');
 const fileViewerOverlay = useTemplateRef('fileViewerOverlay');
 const sideBar = useTemplateRef('sideBar');
+const trashView = useTemplateRef('trashView');
+const trashExpungeDialog = useTemplateRef('trashExpungeDialog');
+
+const { notify } = useNotify();
 
 const ready = ref(false);
 const showAdminSettings = ref(false);
@@ -49,8 +56,15 @@ const fileClipboard = reactive({
 });
 const route = useRoute();
 const loginProviderName = ref('Cloudron');
+const trashExpungeDays = ref(30);
+const trashCount = ref(0);
+const trashExpungeBusy = ref(false);
 const fileOpenedFromList = ref(false);
 let openedFileHash = '';
+
+// other cubby windows and this window's file browser announce file changes
+const changes = useChangeBroadcast('cubby-changes', 'cubby');
+changes.onChange(function () { refreshTrashCount(); });
 
 const loginLabel = computed(() => `Log in with ${loginProviderName.value || 'Cloudron'}`);
 
@@ -109,7 +123,7 @@ const isFileBrowserView = computed(() =>
 );
 
 const showTopBarNew = computed(() => isFileBrowserView.value);
-const showTopBarBack = computed(() => view.value === VIEWS.SETTINGS || view.value === VIEWS.ADMIN);
+const showTopBarBack = computed(() => view.value === VIEWS.SETTINGS || view.value === VIEWS.ADMIN || view.value === VIEWS.TRASH);
 
 function onCloseSidebar() {
   sideBar.value.close();
@@ -161,6 +175,7 @@ async function revalidateSession() {
   }
 
   profile.value = fetched;
+  showAdminSettings.value = fetched.isAdmin === true;
 }
 
 function scheduleSessionRevalidate() {
@@ -220,10 +235,52 @@ async function fileViewerSaveHandler(item, content, done) {
   return fileBrowser.value?.onFileSaved(item, content, done);
 }
 
+async function refreshTrashCount() {
+  if (!profile.value?.username) {
+    trashCount.value = 0;
+    return;
+  }
+
+  try {
+    trashCount.value = await TrashModel.count();
+  } catch (error) {
+    console.error('Failed to count Trash.', error);
+  }
+}
+
+function onTrashChanged(count) {
+  trashCount.value = count;
+}
+
+async function onExpungeTrash() {
+  if (trashExpungeBusy.value || trashCount.value === 0) return;
+
+  const confirmed = await trashExpungeDialog.value.confirm({
+    message: 'Permanently delete everything in Trash? This cannot be undone.',
+    confirmStyle: 'danger',
+    confirmLabel: 'Expunge Trash',
+    rejectLabel: 'Cancel',
+    rejectStyle: 'secondary',
+  });
+  if (!confirmed) return;
+
+  trashExpungeBusy.value = true;
+  try {
+    await TrashModel.empty();
+    await refreshTrashCount();
+    if (view.value === VIEWS.TRASH) await trashView.value?.reload();
+  } catch (error) {
+    console.error('Failed to expunge Trash.', error);
+    notify({ text: 'Failed to empty Trash.', type: 'danger' });
+  }
+  trashExpungeBusy.value = false;
+}
+
 async function refreshConfig() {
   try {
     const config = await MainModel.getConfig();
     if (config.oidcProviderName) loginProviderName.value = config.oidcProviderName;
+    if (Number.isInteger(config.trashExpungeDays)) trashExpungeDays.value = config.trashExpungeDays;
   } catch (e) {
     if (e.cause && e.cause.status !== 401) return console.error('Failed to get config.', e);
   }
@@ -257,6 +314,7 @@ function onSidebar(path, event) {
 
 function onGroupFoldersChanged() {
   fileBrowser.value?.reload();
+  refreshTrashCount();
 }
 
 async function handleLocation() {
@@ -292,6 +350,13 @@ async function handleLocation() {
     }
     resetNonFileViewState();
     view.value = VIEWS.FAVORITES;
+  } else if (hash === 'trash') {
+    if (!profile.value?.username) {
+      view.value = VIEWS.LOGIN;
+      return;
+    }
+    resetNonFileViewState();
+    view.value = VIEWS.TRASH;
   } else if (hash.indexOf('search/') === 0) {
     if (!profile.value?.username) {
       view.value = VIEWS.LOGIN;
@@ -328,13 +393,7 @@ async function handleLocation() {
 }
 
 async function loadAdminMenu() {
-  try {
-    const office = await MainModel.getOffice();
-    const apps = (office.apps || []).filter((app) => MainModel.OFFICE_MANIFEST_IDS.has(app.manifestId) && app.fqdn);
-    showAdminSettings.value = office.configurable === true && apps.length > 0;
-  } catch (error) {
-    showAdminSettings.value = false;
-  }
+  showAdminSettings.value = profile.value?.isAdmin === true;
 }
 
 onMounted(async () => {
@@ -345,6 +404,7 @@ onMounted(async () => {
   }
 
   if (profile.value?.username) await loadAdminMenu();
+  await refreshTrashCount();
   await refreshConfig();
 
   const urlPath = route.fullPath;
@@ -415,6 +475,27 @@ onBeforeUnmount(() => {
         <a class="side-bar-entry" v-show="profile.username" :class="{'active': view === VIEWS.SHARES }" href="#/shares" @click="onSidebar('/shares', $event)"><i class="fa-solid fa-share-from-square"></i> Shared by you</a>
 
         <div style="flex-grow: 1">&nbsp;</div>
+
+        <div v-show="profile.username" class="side-bar-entry trash-entry" :class="{'active': view === VIEWS.TRASH }">
+          <a class="trash-entry-link" href="#/trash" @click="onSidebar('/trash', $event)">
+            <i class="fa-solid fa-trash-can"></i>
+            <span class="side-bar-entry-label">Trash</span>
+          </a>
+          <button
+            v-if="trashCount > 0"
+            type="button"
+            class="trash-expunge-btn"
+            title="Expunge Trash"
+            aria-label="Expunge Trash"
+            :disabled="trashExpungeBusy"
+            @click.stop="onExpungeTrash"
+          >
+            <i class="fa-solid fa-broom"></i>
+          </button>
+          <a v-if="trashCount > 0" class="trash-count-link" href="#/trash" @click="onSidebar('/trash', $event)">
+            <span class="trash-count-pill">{{ trashCount > 99 ? '99+' : trashCount }}</span>
+          </a>
+        </div>
       </SideBar>
       <div class="content">
         <TopBar :gap="false" :left-grow="true">
@@ -433,8 +514,9 @@ onBeforeUnmount(() => {
 
         <SharesView v-if="view === VIEWS.SHARES" @item-activated="onOpen" />
         <SettingsView v-else-if="view === VIEWS.SETTINGS" @groupfolders-changed="onGroupFoldersChanged" />
-        <AdminSettingsView v-else-if="view === VIEWS.ADMIN" />
+        <AdminSettingsView v-else-if="view === VIEWS.ADMIN" @trash-settings-changed="trashExpungeDays = $event" />
         <RecentView v-else-if="view === VIEWS.RECENT" @item-activated="onOpen" />
+        <TrashView v-else-if="view === VIEWS.TRASH" ref="trashView" :expunge-days="trashExpungeDays" @trash-changed="onTrashChanged" />
         <FavoriteView v-else-if="view === VIEWS.FAVORITES" @item-activated="onOpen" />
         <SearchView
           v-else-if="view === VIEWS.SEARCH"
@@ -455,6 +537,7 @@ onBeforeUnmount(() => {
           @filedrop="(item) => fileDropDialog.open(item)"
           @close-viewer="onCloseViewer"
           @open-file="onOpenFile"
+          @trash-changed="refreshTrashCount"
         />
       </div>
     </div>
@@ -463,6 +546,8 @@ onBeforeUnmount(() => {
   <ShareDialog ref="shareDialog"/>
 
   <FileDropDialog ref="fileDropDialog"/>
+
+  <InputDialog ref="trashExpungeDialog" />
 
   <FileViewerOverlay
     ref="fileViewerOverlay"
@@ -542,6 +627,95 @@ onBeforeUnmount(() => {
 
 .side-bar-entry > i {
   padding-right: 10px;
+}
+
+.trash-entry {
+  display: flex;
+  align-items: center;
+  line-height: 20px;
+}
+
+.trash-entry-link {
+  display: flex;
+  align-items: center;
+  flex-grow: 1;
+  min-width: 0;
+  color: inherit;
+  text-decoration: none;
+}
+
+.trash-entry-link > i {
+  flex-shrink: 0;
+  padding-right: 10px;
+}
+
+.side-bar-entry-label {
+  flex-grow: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.trash-count-link {
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+  text-decoration: none;
+}
+
+.trash-count-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 18px;
+  height: 16px;
+  padding: 0 6px;
+  background: #f59e0b;
+  color: #0a2e4c;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1;
+  border-radius: 8px;
+  margin-left: 8px;
+  flex-shrink: 0;
+}
+
+.trash-expunge-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 20px;
+  padding: 0;
+  margin-left: 4px;
+  border: none;
+  border-radius: var(--pankow-border-radius);
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  opacity: 0;
+  flex-shrink: 0;
+  transition: opacity 0.15s ease, background 0.1s ease;
+}
+
+.trash-expunge-btn:hover {
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.trash-entry:hover .trash-expunge-btn,
+.trash-expunge-btn:focus-visible {
+  opacity: 0.85;
+}
+
+.trash-expunge-btn:disabled {
+  cursor: default;
+  opacity: 0.4;
+}
+
+@media (hover: none) {
+  .trash-expunge-btn {
+    opacity: 0.85;
+  }
 }
 
 .side-bar-section-heading {

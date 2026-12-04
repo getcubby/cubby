@@ -90,26 +90,22 @@ function groupFolderActions(groupFolder) {
   const canEdit = isOwner || (currentUserRole(groupFolder) && !hasActiveOwner(groupFolder));
   if (!canEdit) return [];
 
-  if (!isOwner) {
-    return [{
-      label: 'Edit',
-      icon: 'fa-solid fa-pen',
-      action: () => onEditGroupFolder(groupFolder),
-      quickAction: true,
-    }];
-  }
-
-  return [{
+  const actions = [{
     label: 'Edit',
     icon: 'fa-solid fa-pen',
     action: () => onEditGroupFolder(groupFolder),
     quickAction: true,
-  }, {
-    label: 'Remove',
-    icon: 'fa-solid fa-trash',
-    action: () => onRemoveGroupFolder(groupFolder),
-    quickAction: true,
   }];
+
+  if (isOwner) {
+    actions.unshift({
+      label: 'Remove',
+      icon: 'fa-solid fa-trash',
+      action: () => onRemoveGroupFolder(groupFolder),
+    });
+  }
+
+  return actions;
 }
 
 async function loadGroups() {

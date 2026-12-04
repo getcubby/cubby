@@ -11,13 +11,13 @@
   "dependencies": {
     "@cloudron/connect-lastmile": "^3.0.0",
     "@cloudron/safetydance": "^3.2.0",
-    "@cloudron/tegel": "^2.8.0",
+    "@cloudron/tegel": "^2.9.0",
     "@fontsource/inter": "^5.3.0",
     "archiver": "^8.0.0",
     "better-sqlite3": "^13.2.0",
     "debug": "^4.4.3",
     "handlebars": "^4.7.10",
-    "nodemailer": "^10.6.1",
+    "nodemailer": "^10.6.3",
     "nodemailer-smtp-transport": "^2.7.4",
     "xmldom": "^0.6.0",
     "xpath": "0.1.0"
@@ -25,9 +25,9 @@
   "devDependencies": {
     "@cloudron/superagent": "^2.3.0",
     "@eslint/js": "^10.0.1",
-    "eslint": "^10.15.0",
-    "globals": "^17.14.0",
+    "eslint": "^10.16.0",
+    "globals": "^17.15.0",
     "mocha": "^12.0.3",
-    "nock": "^15.0.6"
+    "nock": "^15.0.7"
   }
 }

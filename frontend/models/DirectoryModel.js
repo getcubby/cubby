@@ -246,7 +246,8 @@ async function download(resource, files) {
     const name = files.length === 1 ? files[0].fileName : folderPath.slice(folderPath.slice(0, -1).lastIndexOf('/')+1).slice(0, -1);
     params.append('name', name);
     params.append('skipPath', folderPath);
-    params.append('entries', files.map(function (entry) { return entry.resourcePath; }));
+    // one param per entry so that commas in file and folder names survive
+    files.forEach(function (entry) { params.append('entry', entry.resourcePath); });
 
     window.location.href = `${API_ORIGIN}/api/v1/download?${params.toString()}`;
   }

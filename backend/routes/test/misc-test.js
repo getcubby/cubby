@@ -55,6 +55,34 @@ describe('misc API', function () {
         assert.equal(response.status, 400);
     });
 
+    it('zips multiple entries sent as repeated entry params', async function () {
+        await addUserFile(alice.username, '/zip-multi/one.txt', 'one');
+        await addUserFile(alice.username, '/zip-multi/two.txt', 'two');
+
+        const response = await withToken(superagent.get(`${serverUrl}/api/v1/download?name=zip-multi&skipPath=%2Fzip-multi%2F&entry=%2Fhome%2Fzip-multi%2Fone.txt&entry=%2Fhome%2Fzip-multi%2Ftwo.txt`), alice.token);
+        assert.equal(response.status, 200);
+        assert.match(response.headers['content-type'], /zip/);
+    });
+
+    it('zips an entry whose name contains a comma', async function () {
+        await addUserFile(alice.username, '/zip-comma/we,ird.txt', 'odd');
+        await addUserFile(alice.username, '/zip-comma/plain.txt', 'plain');
+
+        const response = await withToken(superagent.get(`${serverUrl}/api/v1/download?name=zip-comma&skipPath=%2Fzip-comma%2F&entry=%2Fhome%2Fzip-comma%2Fwe%2Cird.txt&entry=%2Fhome%2Fzip-comma%2Fplain.txt`), alice.token);
+        assert.equal(response.status, 200);
+        assert.match(response.headers['content-type'], /zip/);
+    });
+
+    it('still accepts the legacy comma separated entries list', async function () {
+        await addUserFile(alice.username, '/zip-legacy/one.txt', 'one');
+        await addUserFile(alice.username, '/zip-legacy/two.txt', 'two');
+
+        const response = await withToken(superagent.get(`${serverUrl}/api/v1/download`), alice.token)
+            .query({ name: 'zip-legacy', skipPath: '/zip-legacy/', entries: '/home/zip-legacy/one.txt,/home/zip-legacy/two.txt' });
+        assert.equal(response.status, 200);
+        assert.match(response.headers['content-type'], /zip/);
+    });
+
     it('lists recent files within days_ago', async function () {
         await addUserFile(alice.username, '/recent-new.txt', 'new');
         await addUserFile(alice.username, '/recent-old.txt', 'old');

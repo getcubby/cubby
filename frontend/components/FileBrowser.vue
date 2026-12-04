@@ -647,10 +647,16 @@ async function loadPath(path, forceLoad = false) {
     if (error.status === 423) {
       if (resource.type === 'shares' && resource.shareId) openSharePassword(resource.shareId, resource.resourcePath);
       return false;
-    } else if (error.status === 401 || error.status === 403) {
+    } else if (error.status === 401) {
       onInvalidSession();
       return false;
-    } else if (error.status === 404) {
+    } else if (error.status === 403 && !profile.value?.username) {
+      // Anonymous visitors need a session before a user or group share link can be checked.
+      onInvalidSession();
+      return false;
+    } else if (error.status === 403 || error.status === 404) {
+      // A logged in user has no access (revoked share, removed group member). Logging in
+      // again cannot fix that and would loop forever.
       console.error('Failed to load entry', resource, error);
       notify({ text: `File or folder ${resource.path} does not exist`, type: 'danger', persistent: true });
       return false;

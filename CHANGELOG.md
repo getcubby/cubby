@@ -756,3 +756,10 @@
 [2.33.1]
 * Update cubby to f35c2d7
 
+[2.33.2]
+* Update cubby to 2.33.2
+* Add trash bin support
+* Fix whole folder download action
+* Improve group folder dialog layout
+* Update dependencies
+

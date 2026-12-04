@@ -159,28 +159,13 @@ async function getPreview(req, res, next) {
     next(new HttpError(412, 'try again later'));
 }
 
-// `entry` is sent once per path and taken literally, `entries` is the legacy comma separated list.
-// A file or folder name may itself contain a comma, which the legacy list cannot express.
-function downloadEntries(query) {
-    const value = typeof query.entry !== 'undefined' ? query.entry : query.entries;
-
-    if (typeof query.entry !== 'undefined') {
-        if (typeof value === 'string') return [ value ];
-        if (Array.isArray(value)) return value;
-        return null;
-    }
-
-    if (typeof value === 'string') return value.split(',');
-    if (Array.isArray(value)) return value;
-    return null;
-}
-
 async function download(req, res, next) {
     assert.strictEqual(typeof req.user, 'object');
 
-    const entries = downloadEntries(req.query);
-    if (!entries || entries.length === 0 || entries.some(function (entry) { return typeof entry !== 'string' || !entry; })) {
-        return next(new HttpError(400, 'entries must be a non-empty list of resource paths'));
+    // `entry` is sent once per path so that a name containing a comma stays a single entry
+    const entries = Array.isArray(req.query.entry) ? req.query.entry : [ req.query.entry ];
+    if (entries.some(function (entry) { return typeof entry !== 'string' || !entry; })) {
+        return next(new HttpError(400, 'entry must be a non-empty resource path'));
     }
 
     const skipPath = req.query.skipPath || '';

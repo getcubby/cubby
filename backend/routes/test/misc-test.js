@@ -49,7 +49,7 @@ describe('misc API', function () {
         assert.equal(restored.body.documentViewer, true);
     });
 
-    it('requires entries to download', async function () {
+    it('requires entry to download', async function () {
         const response = await withToken(superagent.get(`${serverUrl}/api/v1/download`), alice.token)
             .ok(() => true);
         assert.equal(response.status, 400);
@@ -73,14 +73,14 @@ describe('misc API', function () {
         assert.match(response.headers['content-type'], /zip/);
     });
 
-    it('still accepts the legacy comma separated entries list', async function () {
+    it('rejects the removed comma separated entries list', async function () {
         await addUserFile(alice.username, '/zip-legacy/one.txt', 'one');
         await addUserFile(alice.username, '/zip-legacy/two.txt', 'two');
 
         const response = await withToken(superagent.get(`${serverUrl}/api/v1/download`), alice.token)
-            .query({ name: 'zip-legacy', skipPath: '/zip-legacy/', entries: '/home/zip-legacy/one.txt,/home/zip-legacy/two.txt' });
-        assert.equal(response.status, 200);
-        assert.match(response.headers['content-type'], /zip/);
+            .query({ name: 'zip-legacy', skipPath: '/zip-legacy/', entries: '/home/zip-legacy/one.txt,/home/zip-legacy/two.txt' })
+            .ok(() => true);
+        assert.equal(response.status, 400);
     });
 
     it('lists recent files within days_ago', async function () {

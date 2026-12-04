@@ -57,14 +57,14 @@ describe('shares API', function () {
         const shareId = createResponse.body.shareId;
 
         const response = await superagent.get(`${serverUrl}/api/v1/download`)
-            .query({ entries: `/shares/${shareId}/`, name: 'public-folder' });
+            .query({ entry: `/shares/${shareId}/`, name: 'public-folder' });
         assert.equal(response.status, 200);
         assert.match(response.headers['content-type'], /zip/);
     });
 
     it('does not allow anonymous zip downloads outside of shares', async function () {
         const response = await superagent.get(`${serverUrl}/api/v1/download`)
-            .query({ entries: '/home/not-signed-in.txt' })
+            .query({ entry: '/home/not-signed-in.txt' })
             .ok(() => true);
         assert.equal(response.status, 401);
     });
@@ -197,7 +197,7 @@ describe('shares API', function () {
         const shareId = createResponse.body.shareId;
 
         const lockedResponse = await superagent.get(`${serverUrl}/api/v1/download`)
-            .query({ entries: `/shares/${shareId}/` })
+            .query({ entry: `/shares/${shareId}/` })
             .ok(() => true);
         assert.equal(lockedResponse.status, 423);
 
@@ -206,7 +206,7 @@ describe('shares API', function () {
         const cookie = (unlockResponse.headers['set-cookie'] || []).map(c => c.split(';')[0]).join('; ');
 
         const unlockedResponse = await superagent.get(`${serverUrl}/api/v1/download`)
-            .query({ entries: `/shares/${shareId}/` })
+            .query({ entry: `/shares/${shareId}/` })
             .set('cookie', cookie);
         assert.equal(unlockedResponse.status, 200);
         assert.match(unlockedResponse.headers['content-type'], /zip/);

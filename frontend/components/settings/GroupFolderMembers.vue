@@ -60,24 +60,20 @@ function roleLabel(role) {
   return roleOptions.find((o) => o.value === role)?.label || role;
 }
 
-function onAddMember() {
-  const id = props.form.newMember;
-  const role = props.form.newMemberRole;
-  if (!id || !role) return;
-
+// Selection alone adds the member, so there is no extra "Add" click to forget.
+function onSelectMember(id) {
   const option = memberOptions.value.find((o) => o.id === id);
   if (!option) return;
 
   if (option.type === 'user') {
     if (props.form.members.some((m) => m.userId === option.userId)) return;
-    props.form.members.push({ userId: option.userId, username: option.username, role });
+    props.form.members.push({ userId: option.userId, username: option.username, role: ROLES.EDITOR });
   } else {
     if (props.form.groupMembers.some((m) => m.groupId === option.groupId)) return;
-    props.form.groupMembers.push({ groupId: option.groupId, role, name: option.label });
+    props.form.groupMembers.push({ groupId: option.groupId, role: ROLES.EDITOR, name: option.label });
   }
 
   props.form.newMember = '';
-  props.form.newMemberRole = ROLES.EDITOR;
 }
 
 function onRemoveMember(index) {
@@ -130,11 +126,8 @@ function onRemoveGroupMember(index) {
         </div>
       </template>
     </ListItem>
-    <div class="add-member-row">
-      <SingleSelect v-model="form.newMember" :options="memberOptions" option-key="id" option-label="label" placeholder="Select user or group" style="flex-grow: 1;" />
-      <SingleSelect v-model="form.newMemberRole" :options="roleOptions" option-key="value" style="width: 120px;" />
-      <Button icon="fa-solid fa-plus" outline :disabled="!form.newMember" @click="onAddMember()">Add</Button>
-    </div>
+    <label>Add member</label>
+    <SingleSelect v-model="form.newMember" :options="memberOptions" option-key="id" option-label="label" placeholder="Select user or group" style="width: 100%;" @select="onSelectMember" />
   </FormGroup>
 </template>
 
@@ -164,13 +157,6 @@ function onRemoveGroupMember(index) {
   font-weight: normal;
   font-size: 13px;
   color: var(--pankow-color-text-secondary);
-}
-
-.add-member-row {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin-top: 10px;
 }
 
 </style>

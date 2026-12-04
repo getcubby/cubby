@@ -35,7 +35,6 @@ const groupFolderAdd = ref({
   members: [],
   groupMembers: [],
   newMember: '',
-  newMemberRole: ROLES.EDITOR,
 });
 const groupFolderEdit = ref({
   error: '',
@@ -45,7 +44,6 @@ const groupFolderEdit = ref({
   members: [],
   groupMembers: [],
   newMember: '',
-  newMemberRole: ROLES.EDITOR,
 });
 
 const groupNameById = computed(() => {
@@ -61,7 +59,6 @@ function memberFields(includeSelf) {
     members: includeSelf && userId ? [{ userId, username, role: ROLES.OWNER }] : [],
     groupMembers: [],
     newMember: '',
-    newMemberRole: ROLES.EDITOR,
   };
 }
 
@@ -169,7 +166,6 @@ function onEditGroupFolder(groupFolder) {
   groupFolderEdit.value.members = groupFolder.members.map((m) => ({ userId: m.userId, username: m.username, role: m.role, active: m.active }));
   groupFolderEdit.value.groupMembers = (groupFolder.groupMembers || []).map((m) => ({ groupId: m.groupId, role: m.role, name: m.name }));
   groupFolderEdit.value.newMember = '';
-  groupFolderEdit.value.newMemberRole = ROLES.EDITOR;
   editGroupFolderDialog.value.open();
 }
 

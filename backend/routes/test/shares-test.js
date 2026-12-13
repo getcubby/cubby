@@ -293,4 +293,38 @@ describe('shares API', function () {
             .query({ shareId: ownerCreate.body.shareId });
         assert.equal(editorRemove.status, 200);
     });
+
+    it('serves a public link for a file with a decomposed umlaut', async function () {
+        const fileName = 'Lützenkirchen_Labour_Law.pdf'.normalize('NFD');
+        await addUserFile(alice.username, `/${fileName}`, 'pdf content');
+
+        const createResponse = await withToken(superagent.post(`${serverUrl}/api/v1/shares`), alice.token)
+            .send({ ownerUserId: alice.id, path: `/${fileName}`, readonly: true, name: 'Umlaut' });
+        const shareId = createResponse.body.shareId;
+
+        const rawResponse = await superagent.get(`${serverUrl}/api/v1/shares/${shareId}`)
+            .query({ type: 'raw' });
+        assert.equal(rawResponse.status, 200);
+        assert.equal(rawResponse.headers['content-disposition'], 'inline; filename="Lu_tzenkirchen_Labour_Law.pdf"; filename*=UTF-8\'\'Lu%CC%88tzenkirchen_Labour_Law.pdf');
+
+        const downloadResponse = await superagent.get(`${serverUrl}/api/v1/shares/${shareId}`)
+            .query({ type: 'download' });
+        assert.equal(downloadResponse.status, 200);
+        assert.match(downloadResponse.headers['content-disposition'], /^attachment; /);
+        assert.match(downloadResponse.headers['content-disposition'], /filename\*=UTF-8''Lu%CC%88tzenkirchen_Labour_Law\.pdf$/);
+    });
+
+    it('serves a public link for a file with a non-ASCII name and a quote', async function () {
+        const fileName = '文件 "test".pdf';
+        await addUserFile(alice.username, `/${fileName}`, 'pdf content');
+
+        const createResponse = await withToken(superagent.post(`${serverUrl}/api/v1/shares`), alice.token)
+            .send({ ownerUserId: alice.id, path: `/${fileName}`, readonly: true, name: 'Unicode' });
+        const shareId = createResponse.body.shareId;
+
+        const rawResponse = await superagent.get(`${serverUrl}/api/v1/shares/${shareId}`)
+            .query({ type: 'raw' });
+        assert.equal(rawResponse.status, 200);
+        assert.equal(rawResponse.headers['content-disposition'], 'inline; filename="__ _test_.pdf"; filename*=UTF-8\'\'%E6%96%87%E4%BB%B6%20%22test%22.pdf');
+    });
 });

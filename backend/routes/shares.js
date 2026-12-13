@@ -8,7 +8,7 @@ import path from 'path';
 import MainError from '../mainerror.js';
 import { HttpError, HttpSuccess } from '@cloudron/connect-lastmile';
 import safe from '@cloudron/safetydance';
-import { canWriteOwner, parseExpiresAtMs, parseOwner } from './utils.js';
+import { canWriteOwner, contentDisposition, parseExpiresAtMs, parseOwner } from './utils.js';
 
 const debugLog = debug('cubby:routes:shares');
 
@@ -90,7 +90,7 @@ async function getShareLink(req, res, next) {
 
     if (type === 'raw') {
         if (file.isDirectory) return res.redirect(301, `/#/files/shares/${req.share.id}/`);
-        res.set('Content-Disposition', `inline; filename="${file.fileName}"`);
+        res.set('Content-Disposition', contentDisposition(file.fileName));
         res.sendFile(file._fullFilePath, { dotfiles: 'allow' });
         return;
     } else if (type === 'download') {

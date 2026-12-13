@@ -17,6 +17,14 @@ export function parseExpiresAtMs(raw) {
     return { expiresAtMs: raw };
 }
 
+/** Builds a Content-Disposition header per RFC 6266/5987. The plain `filename` parameter is an ASCII fallback, while `filename*` carries the UTF-8 encoded name so non-ASCII characters and decomposed umlauts do not break the header. */
+export function contentDisposition(fileName, type = 'inline') {
+    const fallback = fileName.replace(/[^\x20-\x7e]/g, '_').replace(/["\\]/g, '_');
+    const encoded = encodeURIComponent(fileName).replace(/[!'()*]/g, (ch) => '%' + ch.charCodeAt(0).toString(16).toUpperCase());
+
+    return `${type}; filename="${fallback}"; filename*=UTF-8''${encoded}`;
+}
+
 /** Validates the `ownerUserId` / `ownerGroupfolder` pair of a share or file drop body. Exactly one must be a non-empty string. */
 export function parseOwner(body) {
     const ownerUserId = body.ownerUserId || null;

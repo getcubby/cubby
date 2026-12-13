@@ -763,3 +763,8 @@
 * Improve group folder dialog layout
 * Update dependencies
 
+[2.33.3]
+* Update cubby to 2.33.3
+* Fix share links for files using combining diaeresis characters
+* Update dependencies
+
